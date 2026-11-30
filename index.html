@@ -93,13 +93,17 @@ function api(action,extra){
 }
 function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 
-/* 店家狀態：完成＝勾選＋至少 1 張照片 */
-function status(s){ return s.v&&s.photos>0?'完成':s.v?'缺照片':s.photos>0?'缺勾選':'未巡' }
-function isDone(s){ return status(s)==='完成' }
+/* 店家狀態（伺服器算好）：未巡／缺照片／缺勾選／待審核／不合格／合格；只有「合格」算完成 */
+function status(s){ return s.st || (s.v&&s.photos>0?'待審核':s.v?'缺照片':s.photos>0?'缺勾選':'未巡'); }
+function isDone(s){ return status(s)==='合格' }
+function isSent(s){ var x=status(s); return x==='合格'||x==='待審核'; }      // 已送審（不用再處理）
+function needWork(s){ return !isSent(s); }                                    // 要處理（含不合格）
 function chips(s){
-  var st=status(s);
-  if(st==='完成') return '<span class="chip ok">完成 '+esc(s.v.date.slice(5))+'</span><span class="chip ok">📷 '+s.photos+'</span>';
-  if(st==='缺照片') return '<span class="chip bad">缺照片</span><span class="chip ok">已勾 '+esc(s.v.date.slice(5))+'</span>';
+  var st=status(s), d=s.v?esc(s.v.date.slice(5)):'';
+  if(st==='合格') return '<span class="chip ok">✓ 合格 '+d+'</span><span class="chip ok">📷 '+s.photos+'</span>';
+  if(st==='待審核') return '<span class="chip todo">待審核 '+d+'</span><span class="chip ok">📷 '+s.photos+'</span>';
+  if(st==='不合格') return '<span class="chip bad">不合格</span>'+(s.reason?'<span class="chip bad">'+esc(s.reason)+'</span>':'');
+  if(st==='缺照片') return '<span class="chip bad">缺照片</span><span class="chip ok">已勾 '+d+'</span>';
   if(st==='缺勾選') return '<span class="chip bad">缺勾選</span><span class="chip ok">📷 '+s.photos+'</span>';
   return '<span class="chip todo">未巡</span>';
 }
@@ -133,7 +137,11 @@ function loadData(){
 function route(){
   S.view='list';
   $('title').textContent=S.page==='all'?'全員進度':S.page==='mine'?'我的進度':'巡訪回報';
-  if(S.page==='all') supView(); else { S.tab=S.page==='mine'?'all':'todo'; listView(); }
+  if(S.page==='all') { supView(); return; }
+  S.tab=S.page==='mine'?'all':'todo';
+  var want=new URLSearchParams(location.search).get('id');   // 從聊天室「📝 填勾選」直接打開某一家
+  if(want&&findStore(want)&&!S.openedWant){ S.openedWant=true; formView(want); return; }
+  listView();
 }
 function myStores(){ var r=(S.data.cos[S.me.co]||[]).filter(function(x){return x.name===S.me.rep})[0]; return r?r.stores:[]; }
 function findStore(id){ return myStores().filter(function(s){return s.id===id})[0]; }
@@ -157,12 +165,14 @@ function bindView(choices,co){
 /* ---------- 我的店家 ---------- */
 function listView(){
   S.view='list';
-  var list=myStores(), d=list.filter(isDone).length, t=list.length, p=t?Math.round(d/t*100):0, area=null;
-  var shown=list.filter(function(s){return S.tab==='all'||(S.tab==='todo'?!isDone(s):isDone(s))});
-  var h='<div class="box prog">本期完成 <b>'+d+' / '+t+' 家（'+p+'%）</b><div class="bar"><i style="width:'+p+'%"></i></div>'+
-    '<div style="font-size:12px;color:var(--sub);margin-top:6px">✅ 勾選送出＋至少 1 張照片才算完成</div></div>'+
-    '<div class="tabs">'+[['todo','未完成 '+(t-d)],['done','已完成 '+d],['all','全部 '+t]].map(function(x){return '<button class="'+(S.tab===x[0]?'on':'')+'" onclick="S.tab=\''+x[0]+'\';listView()">'+x[1]+'</button>'}).join('')+'</div>';
-  if(!shown.length) h+='<div class="box" style="text-align:center;color:var(--sub)">'+(S.tab==='todo'?'🎉 這一期都完成了':'沒有店家')+'</div>';
+  var list=myStores(), t=list.length, pass=list.filter(isDone).length, sent=list.filter(isSent).length, p=t?Math.round(pass/t*100):0, area=null;
+  var tabs=[['todo','要處理 '+list.filter(needWork).length],['wait','待審核 '+(sent-pass)],['done','合格 '+pass],['all','全部 '+t]];
+  if(['todo','wait','done','all'].indexOf(S.tab)<0) S.tab='todo';
+  var shown=list.filter(function(s){ return S.tab==='all'||(S.tab==='todo'?needWork(s):S.tab==='wait'?status(s)==='待審核':isDone(s)); });
+  var h='<div class="box prog">本期完成（帳務合格）<b>'+pass+' / '+t+' 家（'+p+'%）</b><div class="bar"><i style="width:'+p+'%"></i></div>'+
+    '<div style="font-size:12px;color:var(--sub);margin-top:6px">已送審 '+sent+' 家。勾選＋照片送出後由帳務審核，不合格要補照片。</div></div>'+
+    '<div class="tabs">'+tabs.map(function(x){return '<button class="'+(S.tab===x[0]?'on':'')+'" onclick="S.tab=\''+x[0]+'\';listView()">'+x[1]+'</button>'}).join('')+'</div>';
+  if(!shown.length) h+='<div class="box" style="text-align:center;color:var(--sub)">'+(S.tab==='todo'?'🎉 沒有要處理的店':'沒有店家')+'</div>';
   shown.forEach(function(s){
     if(s.area!==area){area=s.area;h+='<h3>'+esc(area)+'</h3>'}
     h+='<div class="st click" onclick="formView(\''+s.id+'\')"><div class="n"><b>'+esc(s.name)+'</b><span>'+s.id+'</span>'+mapIcon(s.addr)+'<div>'+esc(s.addr)+'</div></div><div class="chips">'+chips(s)+'</div></div>';
@@ -181,13 +191,14 @@ function formView(id){
   $('app').innerHTML='<button class="back" onclick="listView()">‹ 回店家列表</button>'+
     '<div style="font-size:19px;font-weight:700">'+esc(s.name)+' <span style="color:var(--sub);font-size:14px;font-weight:400">'+s.id+'</span>'+mapIcon(s.addr)+'</div>'+
     '<div style="color:var(--sub);font-size:13px;margin-bottom:6px">'+esc(s.addr)+'</div>'+
-    (st!=='未巡'?'<div class="box" style="font-size:13px;padding:8px 10px">目前狀態：'+chips(s).replace(/<\/?span[^>]*>/g,' ')+'</div>':'')+
+    (st==='不合格'?'<div class="box" style="border-color:#E0B4B4;background:var(--bad-soft);color:var(--bad);font-size:14px">❗ 帳務審核不合格'+(s.reason?'：'+esc(s.reason):'')+'<br><span style="font-size:13px">請回聊天室補傳照片，傳完會自動重新送審。</span></div>':
+     st!=='未巡'?'<div class="box" style="font-size:13px;padding:8px 10px">目前狀態：'+chips(s).replace(/<\/?span[^>]*>/g,' ')+'</div>':'')+
     (shelf.length?'<div class="sec"><div class="lb">陳列架<small>這家店有的陳列架，有陳列好就勾</small></div><div class="checks">'+shelf.map(ck).join('')+'</div></div>'
                  :'<div class="sec"><div class="lb">陳列架</div><small style="color:var(--sub)">這家店本期沒有陳列架</small></div>')+
     (shown.length?'<div class="sec"><div class="lb">是否擺出<small>有擺出就勾</small></div><div class="checks">'+shown.map(ck).join('')+'</div></div>':'')+
     '<div class="lbl">巡訪日期</div><input type="date" id="fDate" value="'+(s.v?s.v.date.replace(/\//g,'-'):today())+'" max="'+today()+'">'+
     '<div class="lbl">備註（選填）</div><textarea id="fNote" placeholder="例如：陳列架被移走、缺貨…">'+esc(s.v&&s.v.note||'')+'</textarea>'+
-    '<div class="tip">📷 照片不用在這裡上傳。送出後會回到聊天室，直接用 LINE 傳照片就好（可一次多張，傳完就能關掉 LINE）。</div>'+
+    '<div class="tip">📷 照片不用在這裡上傳。送出後回到聊天室，點「拍照」或「從相簿選」就好。</div>'+
     '<button class="btn" id="fGo">'+(s.v?'更新':'送出')+'</button>'+
     '<div class="rpt"><button id="rNo">回報無販售藥品</button><button id="rClose">回報歇業</button></div>';
   [].forEach.call(document.querySelectorAll('.ck'),function(b){b.onclick=function(){var n=b.dataset.n;S.sel[n]=!S.sel[n];b.className='ck'+(S.sel[n]?' on':'');b.querySelector('.bx').textContent=S.sel[n]?'✓':''}});
@@ -202,7 +213,7 @@ function submit(s){
   var btn=$('fGo'); btn.disabled=true; btn.textContent='送出中…';
   var res={}; s.checks.forEach(function(n){res[n]=!!S.sel[n]});
   api('submit',{id:s.id,date:date,note:$('fNote').value,results:res}).then(function(r){
-    s.v={date:date.replace(/-/g,'/'),results:res,note:$('fNote').value}; saveLocal(S.data);
+    s.v={date:date.replace(/-/g,'/'),results:res,note:$('fNote').value}; s.st=s.photos>0?'待審核':'缺照片'; saveLocal(S.data);
     var msg='✅ 已回報 '+s.name+' '+s.id;
     var go=function(){ try{ liff.closeWindow(); }catch(e){} doneView(s,r.photos); };
     if(liff.isInClient()){
@@ -212,7 +223,7 @@ function submit(s){
 }
 function doneView(s,photos){
   $('app').innerHTML='<div class="done"><div class="big">✅</div><h2 style="margin:6px 0">'+esc(s.name)+' 已送出</h2>'+
-    (photos>0?'<p>照片已有 '+photos+' 張，這家完成了！</p>':'<p>請回到 LINE 聊天室，<b>直接傳這家的照片</b>。<br>要有照片才算完成。</p>')+
+    (photos>0?'<p>照片已有 '+photos+' 張，已送帳務審核。</p>':'<p>請回到 LINE 聊天室，點「拍照」或「從相簿選」傳這家的照片。<br>要有照片才會送審。</p>')+
     '<button class="btn" onclick="liff.closeWindow()">回聊天室</button><button class="back" style="margin-top:10px" onclick="listView()">繼續回報下一家</button></div>';
 }
 function report(s,type,label){
@@ -232,7 +243,7 @@ function supView(){
   var tot=0,dn=0; reps.forEach(function(r){tot+=r.stores.length;dn+=cnt(r.stores)});
   var low=reps.filter(function(r){return r.stores.length&&cnt(r.stores)/r.stores.length<0.5}).length;
   var h='<div class="tabs">'+['全部','大法','拉法','蓓福'].map(function(c){return '<button class="'+(co===c?'on':'')+'" onclick="S.sup.co=\''+c+'\';supView()">'+c+'</button>'}).join('')+'</div>'+
-    '<div class="sum"><div>完成／應巡<b>'+dn+' / '+tot+'</b></div><div>完成率<b>'+(tot?Math.round(dn/tot*100):0)+'%</b></div><div>未過半<b class="lo">'+low+' 人</b></div></div>'+
+    '<div class="sum"><div>合格／應巡<b>'+dn+' / '+tot+'</b></div><div>完成率<b>'+(tot?Math.round(dn/tot*100):0)+'%</b></div><div>未過半<b class="lo">'+low+' 人</b></div></div>'+
     '<div class="sortbar"><a class="'+(S.sup.sort==='order'?'on':'')+'" onclick="S.sup.sort=\'order\';supView()">依業務順序</a><a class="'+(S.sup.sort==='low'?'on':'')+'" onclick="S.sup.sort=\'low\';supView()">完成率低的在前</a></div>';
   var list=reps.slice(); if(S.sup.sort==='low') list.sort(function(a,b){return cnt(a.stores)/a.stores.length-cnt(b.stores)/b.stores.length});
   var last=null;
@@ -249,8 +260,8 @@ function supRep(co,name,tab){
   var list=r.stores, d=cnt(list), t=list.length, p=t?Math.round(d/t*100):0, area=null;
   var shown=list.filter(function(s){return tab==='all'||(tab==='todo'?!isDone(s):isDone(s))});
   var h='<button class="back" onclick="supView()">‹ 回全員進度</button><div style="font-size:18px;font-weight:700">'+esc(name)+' <span style="font-size:13px;color:var(--sub);font-weight:400">'+co+'</span></div>'+
-    '<div class="box prog">完成 <b>'+d+' / '+t+' 家（'+p+'%）</b><div class="bar"><i style="width:'+p+'%"></i></div></div>'+
-    '<div class="tabs">'+[['todo','未完成 '+(t-d)],['done','已完成 '+d],['all','全部 '+t]].map(function(x){return '<button class="'+(tab===x[0]?'on':'')+'" onclick="supRep(\''+co+'\',\''+esc(name)+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>';
+    '<div class="box prog">合格 <b>'+d+' / '+t+' 家（'+p+'%）</b>　<span style="font-size:13px;color:var(--sub)">已送審 '+list.filter(isSent).length+'</span><div class="bar"><i style="width:'+p+'%"></i></div></div>'+
+    '<div class="tabs">'+[['todo','未合格 '+(t-d)],['done','合格 '+d],['all','全部 '+t]].map(function(x){return '<button class="'+(tab===x[0]?'on':'')+'" onclick="supRep(\''+co+'\',\''+esc(name)+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>';
   shown.forEach(function(s){
     if(s.area!==area){area=s.area;h+='<h3>'+esc(area)+'</h3>'}
     h+='<div class="st"><div class="n"><b>'+esc(s.name)+'</b><span>'+s.id+'</span><div>'+esc(s.addr)+'</div></div><div class="chips">'+chips(s)+'</div></div>';
