@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>屈臣氏巡訪</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+  /* ====== 只要改這兩行 ====== */
+  var LIFF_ID = '請貼上 LIFF ID';
+  var API_URL = '請貼上 Apps Script 網頁應用程式網址（結尾 /exec）';
+  /* ========================== */
+</script>
+<style>
+  :root{--bg:#F4F6F8;--card:#fff;--ink:#1F2933;--sub:#6B7785;--line:#E3E7EB;--brand:#0B7A75;--brand-soft:#E3F2F1;--ok:#2E7D32;--ok-soft:#E8F5E9;--warn:#B26A00;--warn-soft:#FFF4E0;--bad:#C62828;--bad-soft:#FDECEA}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:10px 16px}
+  header b{font-size:17px}
+  header small{display:block;font-size:12px;opacity:.85}
+  main{max-width:640px;margin:0 auto;padding:12px 16px 40px}
+  .center{text-align:center;padding:50px 0;color:var(--sub)}
+  .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite;margin:0 auto 10px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .prog .bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:6px}
+  .prog .bar i{display:block;height:100%;background:var(--brand)}
+  .tabs{display:flex;gap:6px;margin:8px 0}
+  .tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 0;font:inherit;font-size:14px;color:var(--sub);cursor:pointer}
+  .tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  h3{font-size:13px;color:var(--sub);margin:14px 2px 6px}
+  .st{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:7px;display:flex;align-items:center;gap:8px}
+  .st.click{cursor:pointer}
+  .st .n{flex:1;min-width:0}
+  .st .n b{font-size:16px}.st .n span{color:var(--sub);font-size:13px;margin-left:5px}
+  .st .n div{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chips{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+  .chip{font-size:12px;border-radius:999px;padding:2px 9px;white-space:nowrap}
+  .chip.todo{background:var(--warn-soft);color:var(--warn)}.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.bad{background:var(--bad-soft);color:var(--bad)}
+  .map{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-left:4px;vertical-align:middle;border-radius:50%;background:var(--brand-soft);color:var(--brand)}
+  .sec{margin:8px 0 12px}.sec .lb{font-weight:700;font-size:14px;margin-bottom:6px}.sec .lb small{font-weight:400;color:var(--sub);margin-left:6px;font-size:12px}
+  .sec+.sec{border-top:1px dashed var(--line);padding-top:10px}
+  .checks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ck{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:10px;padding:11px 10px;background:#fff;font:inherit;font-size:15px;color:var(--ink);text-align:left;cursor:pointer}
+  .ck .bx{width:22px;height:22px;border:2px solid #9AA5B1;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
+  .ck.on{border-color:var(--ok);background:var(--ok-soft)}.ck.on .bx{background:var(--ok);border-color:var(--ok)}
+  .lbl{font-size:13px;color:var(--sub);margin:10px 0 5px}
+  input[type=date],textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;color:var(--ink)}
+  textarea{min-height:56px;resize:vertical}
+  .tip{background:#E7F9EE;color:#0a6b33;border-radius:10px;padding:9px 11px;font-size:13px;margin-top:12px}
+  .btn{width:100%;margin-top:12px;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:13px;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+  .btn:disabled{opacity:.5}
+  .rpt{display:flex;gap:8px;margin-top:10px}
+  .rpt button{flex:1;background:#fff;border:1.5px solid #E0B4B4;color:var(--bad);border-radius:10px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;padding:11px 4px}
+  .back{background:none;border:0;color:var(--brand);font:inherit;font-size:14px;cursor:pointer;padding:4px 0 8px}
+  .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+  .sum div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:12px;color:var(--sub)}
+  .sum b{display:block;font-size:19px;color:var(--ink)}
+  .rp{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer}
+  .rp .h{display:flex;justify-content:space-between;align-items:baseline}
+  .rp .h b{font-size:15px}.rp .h span{font-size:13px;color:var(--sub)}
+  .rp .bar{height:7px;background:var(--line);border-radius:4px;margin-top:5px;overflow:hidden}
+  .rp .bar i{display:block;height:100%;background:var(--brand)}
+  .rp.full .bar i{background:var(--ok)}
+  .lo{color:var(--bad)!important}
+  .sortbar{display:flex;justify-content:flex-end;gap:12px;font-size:13px;margin:4px 0}
+  .sortbar a{color:var(--sub);cursor:pointer}.sortbar a.on{color:var(--brand);font-weight:700}
+  .reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}
+  .reps button{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 6px;font:inherit;font-size:16px;cursor:pointer}
+  .done{text-align:center;padding:40px 10px}
+  .done .big{font-size:48px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;transition:transform .25s;z-index:20;max-width:90vw;text-align:center}
+  .toast.show{transform:translateX(-50%) translateY(0)}.toast.err{background:var(--bad)}
+  .ver{text-align:center;color:#9AA5B1;font-size:11px;padding:8px 0 0}
+</style>
+</head>
+<body>
+<header><b id="title">屈臣氏巡訪</b><small id="sub">讀取中…</small></header>
+<main id="app"><div class="center"><div class="spin"></div>讀取中…</div></main>
+<div class="toast" id="toast"></div>
+<script>
+var $=function(id){return document.getElementById(id)};
+var S={idToken:'',profile:null,me:null,data:null,page:'visit',tab:'todo',sel:{},sup:{co:'',sort:'order'}};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(m,err){var t=$('toast');t.textContent=m;t.className='toast show'+(err?' err':'');clearTimeout(t._h);t._h=setTimeout(function(){t.className='toast'},2800)}
+function loading(m){$('app').innerHTML='<div class="center"><div class="spin"></div>'+esc(m||'讀取中…')+'</div>'}
+function fail(m){$('app').innerHTML='<div class="box" style="text-align:center;color:var(--bad)">'+esc(m)+'<br><br><button class="back" onclick="location.reload()">重新整理</button></div>'}
+function api(action,extra){
+  var body=Object.assign({action:action,idToken:S.idToken},extra||{});
+  return fetch(API_URL,{method:'POST',body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){
+    if(!j.ok) throw new Error(j.error||'發生錯誤'); return j.data;
+  });
+}
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+
+/* 店家狀態：完成＝勾選＋至少 1 張照片 */
+function status(s){ return s.v&&s.photos>0?'完成':s.v?'缺照片':s.photos>0?'缺勾選':'未巡' }
+function isDone(s){ return status(s)==='完成' }
+function chips(s){
+  var st=status(s);
+  if(st==='完成') return '<span class="chip ok">完成 '+esc(s.v.date.slice(5))+'</span><span class="chip ok">📷 '+s.photos+'</span>';
+  if(st==='缺照片') return '<span class="chip bad">缺照片</span><span class="chip ok">已勾 '+esc(s.v.date.slice(5))+'</span>';
+  if(st==='缺勾選') return '<span class="chip bad">缺勾選</span><span class="chip ok">📷 '+s.photos+'</span>';
+  return '<span class="chip todo">未巡</span>';
+}
+function mapIcon(addr){ return '<a class="map" target="_blank" onclick="event.stopPropagation()" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('屈臣氏 '+addr)+'"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></a>'; }
+
+/* ---------- 啟動 ---------- */
+liff.init({liffId:LIFF_ID}).then(function(){
+  if(!liff.isLoggedIn()){ liff.login(); return; }
+  S.page=new URLSearchParams(location.search).get('p')||'visit';
+  S.idToken=liff.getIDToken();
+  return liff.getProfile().then(function(p){ S.profile=p; return api('me'); }).then(function(d){
+    if(d.me){ S.me=d.me; return loadData(); }
+    bindView(d.choices,'');
+  });
+}).catch(function(e){ fail('打不開：'+(e.message||e)+'\n請從 LINE 聊天室的選單打開'); });
+
+function loadData(){
+  loading();
+  return api('data').then(function(d){
+    S.data=d; S.me=d.me;
+    $('sub').textContent=S.me.co+' '+S.me.rep+'｜'+d.period.name;
+    S.sup.co=S.sup.co||S.me.co;
+    route();
+  }).catch(function(e){ fail(e.message); });
+}
+function route(){
+  $('title').textContent=S.page==='all'?'全員進度':S.page==='mine'?'我的進度':'巡訪回報';
+  if(S.page==='all') supView(); else { S.tab=S.page==='mine'?'all':'todo'; listView(); }
+}
+function myStores(){ var r=(S.data.cos[S.me.co]||[]).filter(function(x){return x.name===S.me.rep})[0]; return r?r.stores:[]; }
+function findStore(id){ return myStores().filter(function(s){return s.id===id})[0]; }
+
+/* ---------- 第一次：選名字 ---------- */
+function bindView(choices,co){
+  co=co||'大法';
+  $('title').textContent='第一次使用'; $('sub').textContent='請選擇你的公司和名字（只需要選一次）';
+  $('app').innerHTML='<div class="tabs">'+['大法','拉法','蓓福'].map(function(c){return '<button class="'+(c===co?'on':'')+'" data-c="'+c+'">'+c+'</button>'}).join('')+'</div>'+
+    '<div class="reps">'+(choices[co]||[]).map(function(n){return '<button data-n="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div>';
+  [].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){bindView(choices,b.dataset.c)}});
+  [].forEach.call(document.querySelectorAll('.reps button'),function(b){b.onclick=function(){
+    if(!confirm('確定你是「'+co+' '+b.dataset.n+'」嗎？')) return;
+    loading('設定中…');
+    api('bind',{co:co,rep:b.dataset.n,displayName:S.profile&&S.profile.displayName}).then(function(){ toast('設定完成'); loadData(); }).catch(function(e){ fail(e.message) });
+  }});
+}
+
+/* ---------- 我的店家 ---------- */
+function listView(){
+  var list=myStores(), d=list.filter(isDone).length, t=list.length, p=t?Math.round(d/t*100):0, area=null;
+  var shown=list.filter(function(s){return S.tab==='all'||(S.tab==='todo'?!isDone(s):isDone(s))});
+  var h='<div class="box prog">本期完成 <b>'+d+' / '+t+' 家（'+p+'%）</b><div class="bar"><i style="width:'+p+'%"></i></div>'+
+    '<div style="font-size:12px;color:var(--sub);margin-top:6px">✅ 勾選送出＋至少 1 張照片才算完成</div></div>'+
+    '<div class="tabs">'+[['todo','未完成 '+(t-d)],['done','已完成 '+d],['all','全部 '+t]].map(function(x){return '<button class="'+(S.tab===x[0]?'on':'')+'" onclick="S.tab=\''+x[0]+'\';listView()">'+x[1]+'</button>'}).join('')+'</div>';
+  if(!shown.length) h+='<div class="box" style="text-align:center;color:var(--sub)">'+(S.tab==='todo'?'🎉 這一期都完成了':'沒有店家')+'</div>';
+  shown.forEach(function(s){
+    if(s.area!==area){area=s.area;h+='<h3>'+esc(area)+'</h3>'}
+    h+='<div class="st click" onclick="formView(\''+s.id+'\')"><div class="n"><b>'+esc(s.name)+'</b><span>'+s.id+'</span>'+mapIcon(s.addr)+'<div>'+esc(s.addr)+'</div></div><div class="chips">'+chips(s)+'</div></div>';
+  });
+  h+='<div class="ver">'+esc(S.data.version||'')+'</div>';
+  $('app').innerHTML=h; window.scrollTo(0,0);
+}
+
+function formView(id){
+  var s=findStore(id), types={}; S.data.items.forEach(function(it){types[it.name]=it.type});
+  S.sel={}; if(s.v&&s.v.results) Object.keys(s.v.results).forEach(function(k){S.sel[k]=!!s.v.results[k]});
+  var shelf=s.checks.filter(function(n){return types[n]==='陳列架'}), shown=s.checks.filter(function(n){return types[n]!=='陳列架'});
+  var ck=function(n){var on=S.sel[n];return '<button type="button" class="ck'+(on?' on':'')+'" data-n="'+esc(n)+'"><span class="bx">'+(on?'✓':'')+'</span>'+esc(n)+'</button>'};
+  var st=status(s);
+  $('app').innerHTML='<button class="back" onclick="listView()">‹ 回店家列表</button>'+
+    '<div style="font-size:19px;font-weight:700">'+esc(s.name)+' <span style="color:var(--sub);font-size:14px;font-weight:400">'+s.id+'</span>'+mapIcon(s.addr)+'</div>'+
+    '<div style="color:var(--sub);font-size:13px;margin-bottom:6px">'+esc(s.addr)+'</div>'+
+    (st!=='未巡'?'<div class="box" style="font-size:13px;padding:8px 10px">目前狀態：'+chips(s).replace(/<\/?span[^>]*>/g,' ')+'</div>':'')+
+    (shelf.length?'<div class="sec"><div class="lb">陳列架<small>這家店有的陳列架，有陳列好就勾</small></div><div class="checks">'+shelf.map(ck).join('')+'</div></div>'
+                 :'<div class="sec"><div class="lb">陳列架</div><small style="color:var(--sub)">這家店本期沒有陳列架</small></div>')+
+    (shown.length?'<div class="sec"><div class="lb">是否擺出<small>有擺出就勾</small></div><div class="checks">'+shown.map(ck).join('')+'</div></div>':'')+
+    '<div class="lbl">巡訪日期</div><input type="date" id="fDate" value="'+(s.v?s.v.date.replace(/\//g,'-'):today())+'" max="'+today()+'">'+
+    '<div class="lbl">備註（選填）</div><textarea id="fNote" placeholder="例如：陳列架被移走、缺貨…">'+esc(s.v&&s.v.note||'')+'</textarea>'+
+    '<div class="tip">📷 照片不用在這裡上傳。送出後會回到聊天室，直接用 LINE 傳照片就好（可一次多張，傳完就能關掉 LINE）。</div>'+
+    '<button class="btn" id="fGo">'+(s.v?'更新':'送出')+'</button>'+
+    '<div class="rpt"><button id="rNo">回報無販售藥品</button><button id="rClose">回報歇業</button></div>';
+  [].forEach.call(document.querySelectorAll('.ck'),function(b){b.onclick=function(){var n=b.dataset.n;S.sel[n]=!S.sel[n];b.className='ck'+(S.sel[n]?' on':'');b.querySelector('.bx').textContent=S.sel[n]?'✓':''}});
+  $('fGo').onclick=function(){ submit(s) };
+  $('rNo').onclick=function(){ report(s,'無藥品','無販售藥品') };
+  $('rClose').onclick=function(){ report(s,'歇業','歇業') };
+  window.scrollTo(0,0);
+}
+
+function submit(s){
+  var date=$('fDate').value; if(!date){ toast('請填巡訪日期',true); return; }
+  var btn=$('fGo'); btn.disabled=true; btn.textContent='送出中…';
+  var res={}; s.checks.forEach(function(n){res[n]=!!S.sel[n]});
+  api('submit',{id:s.id,date:date,note:$('fNote').value,results:res}).then(function(r){
+    s.v={date:date.replace(/-/g,'/'),results:res,note:$('fNote').value};
+    var msg='✅ 已回報 '+s.name+' '+s.id;
+    var go=function(){ try{ liff.closeWindow(); }catch(e){} doneView(s,r.photos); };
+    if(liff.isInClient()){
+      liff.sendMessages([{type:'text',text:msg}]).then(go).catch(function(){ doneView(s,r.photos); });
+    } else doneView(s,r.photos);
+  }).catch(function(e){ btn.disabled=false; btn.textContent='送出'; toast(e.message,true); });
+}
+function doneView(s,photos){
+  $('app').innerHTML='<div class="done"><div class="big">✅</div><h2 style="margin:6px 0">'+esc(s.name)+' 已送出</h2>'+
+    (photos>0?'<p>照片已有 '+photos+' 張，這家完成了！</p>':'<p>請回到 LINE 聊天室，<b>直接傳這家的照片</b>。<br>要有照片才算完成。</p>')+
+    '<button class="btn" onclick="liff.closeWindow()">回聊天室</button><button class="back" style="margin-top:10px" onclick="listView()">繼續回報下一家</button></div>';
+}
+function report(s,type,label){
+  var why=prompt('回報'+label+'：'+s.name+'\n說明（選填）','');
+  if(why===null) return;
+  api('report',{type:type,id:s.id,name:s.name,content:why}).then(function(r){
+    toast(r.msg);
+    if(liff.isInClient()) liff.sendMessages([{type:'text',text:'回報'+label+'：'+s.name+' '+s.id+(why?'\n'+why:'')}]).catch(function(){});
+  }).catch(function(e){ toast(e.message,true); });
+}
+
+/* ---------- 全員進度 ---------- */
+function cnt(list){ return list.filter(isDone).length }
+function supView(){
+  var co=S.sup.co, reps=[];
+  ['大法','拉法','蓓福'].forEach(function(c){ if(co==='全部'||co===c) (S.data.cos[c]||[]).forEach(function(r){ reps.push({co:c,name:r.name,stores:r.stores}) }) });
+  var tot=0,dn=0; reps.forEach(function(r){tot+=r.stores.length;dn+=cnt(r.stores)});
+  var low=reps.filter(function(r){return r.stores.length&&cnt(r.stores)/r.stores.length<0.5}).length;
+  var h='<div class="tabs">'+['全部','大法','拉法','蓓福'].map(function(c){return '<button class="'+(co===c?'on':'')+'" onclick="S.sup.co=\''+c+'\';supView()">'+c+'</button>'}).join('')+'</div>'+
+    '<div class="sum"><div>完成／應巡<b>'+dn+' / '+tot+'</b></div><div>完成率<b>'+(tot?Math.round(dn/tot*100):0)+'%</b></div><div>未過半<b class="lo">'+low+' 人</b></div></div>'+
+    '<div class="sortbar"><a class="'+(S.sup.sort==='order'?'on':'')+'" onclick="S.sup.sort=\'order\';supView()">依業務順序</a><a class="'+(S.sup.sort==='low'?'on':'')+'" onclick="S.sup.sort=\'low\';supView()">完成率低的在前</a></div>';
+  var list=reps.slice(); if(S.sup.sort==='low') list.sort(function(a,b){return cnt(a.stores)/a.stores.length-cnt(b.stores)/b.stores.length});
+  var last=null;
+  list.forEach(function(r){
+    if(S.sup.sort==='order'&&co==='全部'&&r.co!==last){ last=r.co; var cr=reps.filter(function(x){return x.co===r.co}),ct=0,cd=0; cr.forEach(function(x){ct+=x.stores.length;cd+=cnt(x.stores)}); h+='<h3>'+r.co+'　'+cd+' / '+ct+'（'+Math.round(cd/ct*100)+'%）</h3>'; }
+    var d=cnt(r.stores),t=r.stores.length,p=t?Math.round(d/t*100):0;
+    h+='<div class="rp'+(p>=100?' full':'')+'" onclick="supRep(\''+r.co+'\',\''+esc(r.name)+'\')"><div class="h"><b>'+esc(r.name)+(co==='全部'&&S.sup.sort==='low'?' <small style="color:var(--sub);font-weight:400">'+r.co+'</small>':'')+'</b><span class="'+(p<50?'lo':'')+'">'+d+' / '+t+'（'+p+'%）</span></div><div class="bar"><i style="width:'+p+'%"></i></div></div>';
+  });
+  h+='<div class="ver">'+esc(S.data.version||'')+'</div>';
+  $('app').innerHTML=h; window.scrollTo(0,0);
+}
+function supRep(co,name,tab){
+  var r=(S.data.cos[co]||[]).filter(function(x){return x.name===name})[0]; tab=tab||'todo';
+  var list=r.stores, d=cnt(list), t=list.length, p=t?Math.round(d/t*100):0, area=null;
+  var shown=list.filter(function(s){return tab==='all'||(tab==='todo'?!isDone(s):isDone(s))});
+  var h='<button class="back" onclick="supView()">‹ 回全員進度</button><div style="font-size:18px;font-weight:700">'+esc(name)+' <span style="font-size:13px;color:var(--sub);font-weight:400">'+co+'</span></div>'+
+    '<div class="box prog">完成 <b>'+d+' / '+t+' 家（'+p+'%）</b><div class="bar"><i style="width:'+p+'%"></i></div></div>'+
+    '<div class="tabs">'+[['todo','未完成 '+(t-d)],['done','已完成 '+d],['all','全部 '+t]].map(function(x){return '<button class="'+(tab===x[0]?'on':'')+'" onclick="supRep(\''+co+'\',\''+esc(name)+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>';
+  shown.forEach(function(s){
+    if(s.area!==area){area=s.area;h+='<h3>'+esc(area)+'</h3>'}
+    h+='<div class="st"><div class="n"><b>'+esc(s.name)+'</b><span>'+s.id+'</span><div>'+esc(s.addr)+'</div></div><div class="chips">'+chips(s)+'</div></div>';
+  });
+  $('app').innerHTML=h; window.scrollTo(0,0);
+}
+</script>
+</body>
+</html>
