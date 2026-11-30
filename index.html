@@ -139,8 +139,20 @@ function route(){
   $('title').textContent=S.page==='all'?'全員進度':S.page==='mine'?'我的進度':'巡訪回報';
   if(S.page==='all') { supView(); return; }
   S.tab=S.page==='mine'?'all':'todo';
-  var want=new URLSearchParams(location.search).get('id');   // 從聊天室「📝 填勾選」直接打開某一家
-  if(want&&findStore(want)&&!S.openedWant){ S.openedWant=true; formView(want); return; }
+  var qs=new URLSearchParams(location.search), want=qs.get('id');   // 從聊天室點店名／「📝 填勾選」直接打開某一家
+  if(want&&findStore(want)&&!S.openedWant){
+    S.openedWant=true;
+    if(qs.get('assign')==='1'){        // 剛傳的照片存到這一家
+      formView(want); S.flash='存照片中…'; showFlash();
+      api('assign',{id:want}).then(function(r){
+        var s=findStore(want); s.photos=r.photos; s.st=r.st;
+        S.flash=r.n?'📷 '+r.n+' 張照片已存到 '+r.name+' ✓（共 '+r.photos+' 張）':'📷 照片已經存過了（共 '+r.photos+' 張）';
+        saveLocal(S.data); showFlash(); if(r.photos>0&&$('photoTip')) $('photoTip').style.display='none';
+      }).catch(function(e){ S.flash='⚠️ 照片沒有存成功：'+e.message; showFlash(true); });
+      return;
+    }
+    formView(want); return;
+  }
   listView();
 }
 function myStores(){ var r=(S.data.cos[S.me.co]||[]).filter(function(x){return x.name===S.me.rep})[0]; return r?r.stores:[]; }
@@ -181,6 +193,11 @@ function listView(){
   $('app').innerHTML=h; window.scrollTo(0,0);
 }
 
+function showFlash(bad){
+  var el=$('flash'); if(!el) return;
+  el.textContent=S.flash||''; el.style.display=S.flash?'':'none';
+  el.style.background=bad?'var(--bad-soft)':'#E7F9EE'; el.style.color=bad?'var(--bad)':'#0a6b33';
+}
 function formView(id){
   S.view='form';
   var s=findStore(id), types={}; S.data.items.forEach(function(it){types[it.name]=it.type});
@@ -188,7 +205,7 @@ function formView(id){
   var shelf=s.checks.filter(function(n){return types[n]==='陳列架'}), shown=s.checks.filter(function(n){return types[n]!=='陳列架'});
   var ck=function(n){var on=S.sel[n];return '<button type="button" class="ck'+(on?' on':'')+'" data-n="'+esc(n)+'"><span class="bx">'+(on?'✓':'')+'</span>'+esc(n)+'</button>'};
   var st=status(s);
-  $('app').innerHTML='<button class="back" onclick="listView()">‹ 回店家列表</button>'+
+  $('app').innerHTML='<div id="flash" class="tip" style="display:none;margin:0 0 10px;font-weight:700"></div><button class="back" onclick="listView()">‹ 回店家列表</button>'+
     '<div style="font-size:19px;font-weight:700">'+esc(s.name)+' <span style="color:var(--sub);font-size:14px;font-weight:400">'+s.id+'</span>'+mapIcon(s.addr)+'</div>'+
     '<div style="color:var(--sub);font-size:13px;margin-bottom:6px">'+esc(s.addr)+'</div>'+
     (st==='不合格'?'<div class="box" style="border-color:#E0B4B4;background:var(--bad-soft);color:var(--bad);font-size:14px">❗ 帳務審核不合格'+(s.reason?'：'+esc(s.reason):'')+'<br><span style="font-size:13px">請回聊天室補傳照片，傳完會自動重新送審。</span></div>':
@@ -198,11 +215,12 @@ function formView(id){
     (shown.length?'<div class="sec"><div class="lb">是否擺出<small>有擺出就勾</small></div><div class="checks">'+shown.map(ck).join('')+'</div></div>':'')+
     '<div class="lbl">巡訪日期</div><input type="date" id="fDate" value="'+(s.v?s.v.date.replace(/\//g,'-'):today())+'" max="'+today()+'">'+
     '<div class="lbl">備註（選填）</div><textarea id="fNote" placeholder="例如：陳列架被移走、缺貨…">'+esc(s.v&&s.v.note||'')+'</textarea>'+
-    '<div class="tip">📷 照片不用在這裡上傳。送出後回到聊天室，點「拍照」或「從相簿選」就好。</div>'+
+    (s.photos>0?'':'<div class="tip" id="photoTip">📷 照片不用在這裡上傳。送出後回到聊天室，點「拍照」或「從相簿選」就好。</div>')+
     '<button class="btn" id="fGo">'+(s.v?'更新':'送出')+'</button>'+
     '<div class="rpt"><button id="rNo">回報無販售藥品</button><button id="rClose">回報歇業</button></div>';
   [].forEach.call(document.querySelectorAll('.ck'),function(b){b.onclick=function(){var n=b.dataset.n;S.sel[n]=!S.sel[n];b.className='ck'+(S.sel[n]?' on':'');b.querySelector('.bx').textContent=S.sel[n]?'✓':''}});
   $('fGo').onclick=function(){ submit(s) };
+  showFlash();
   $('rNo').onclick=function(){ report(s,'無藥品','無販售藥品') };
   $('rClose').onclick=function(){ report(s,'歇業','歇業') };
   window.scrollTo(0,0);
