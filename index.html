@@ -146,7 +146,7 @@ function route(){
       formView(want); S.flash='存照片中…'; showFlash();
       api('assign',{id:want}).then(function(r){
         var s=findStore(want); s.photos=r.photos; s.st=r.st;
-        S.flash=r.n?'📷 '+r.n+' 張照片已存到 '+r.name+' ✓（共 '+r.photos+' 張）':'📷 照片已經存過了（共 '+r.photos+' 張）';
+        S.flash=(r.n?'📷 '+r.n+' 張照片已存到 '+r.name+' ✓（共 '+r.photos+' 張）':'📷 照片存到 '+r.name+'（目前 '+r.photos+' 張）')+(r.more?'，還有 '+r.more+' 張在傳，傳完會自動存進來':'');
         saveLocal(S.data); showFlash(); if(r.photos>0&&$('photoTip')) $('photoTip').style.display='none';
       }).catch(function(e){ S.flash='⚠️ 照片沒有存成功：'+e.message; showFlash(true); });
       return;
