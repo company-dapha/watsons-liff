@@ -155,7 +155,11 @@ function route(){
   }
   listView();
 }
-function myStores(){ var r=(S.data.cos[S.me.co]||[]).filter(function(x){return x.name===S.me.rep})[0]; return r?r.stores:[]; }
+function myStores(){   // 自己的店＋代理別人（含別家公司）的店
+  var out=[]; Object.keys(S.data.cos).forEach(function(c){ (S.data.cos[c]||[]).forEach(function(x){ if(x.name===S.me.rep) out.push.apply(out,x.stores); }); });
+  return out;
+}
+function coverTag(s){ return s.owner?'<span class="chip todo" style="margin-left:4px">代理 '+esc((s.co&&s.co!==S.me.co?s.co+' ':'')+s.owner)+'</span>':''; }
 function findStore(id){ return myStores().filter(function(s){return s.id===id})[0]; }
 
 /* ---------- 第一次：選名字 ---------- */
@@ -187,7 +191,7 @@ function listView(){
   if(!shown.length) h+='<div class="box" style="text-align:center;color:var(--sub)">'+(S.tab==='todo'?'🎉 沒有要處理的店':'沒有店家')+'</div>';
   shown.forEach(function(s){
     if(s.area!==area){area=s.area;h+='<h3>'+esc(area)+'</h3>'}
-    h+='<div class="st click" onclick="formView(\''+s.id+'\')"><div class="n"><b>'+esc(s.name)+'</b><span>'+s.id+'</span>'+mapIcon(s.addr)+'<div>'+esc(s.addr)+'</div></div><div class="chips">'+chips(s)+'</div></div>';
+    h+='<div class="st click" onclick="formView(\''+s.id+'\')"><div class="n"><b>'+esc(s.name)+'</b><span>'+s.id+'</span>'+mapIcon(s.addr)+coverTag(s)+'<div>'+esc(s.addr)+'</div></div><div class="chips">'+chips(s)+'</div></div>';
   });
   h+='<div class="ver">'+esc(S.data.version||'')+'</div>';
   $('app').innerHTML=h; window.scrollTo(0,0);
