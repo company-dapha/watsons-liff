@@ -105,27 +105,33 @@ function chips(s){
 }
 function mapIcon(addr){ return '<a class="map" target="_blank" onclick="event.stopPropagation()" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('屈臣氏 '+addr)+'"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></a>'; }
 
-/* ---------- 啟動 ---------- */
+/* ---------- 啟動：上次的資料先顯示，同時在背景更新 ---------- */
+function saveLocal(d){ try{ localStorage.setItem('wx_data',JSON.stringify(d)); }catch(e){} }
+function loadLocal(){ try{ return JSON.parse(localStorage.getItem('wx_data')||'null'); }catch(e){ return null; } }
+function useData(d,fresh){
+  S.data=d; S.me=d.me;
+  $('sub').textContent=S.me.co+' '+S.me.rep+'｜'+d.period.name+(fresh?'':'　更新中…');
+  S.sup.co=S.sup.co||S.me.co;
+}
 liff.init({liffId:LIFF_ID}).then(function(){
   if(!liff.isLoggedIn()){ liff.login(); return; }
   S.page=new URLSearchParams(location.search).get('p')||'visit';
   S.idToken=liff.getIDToken();
-  return liff.getProfile().then(function(p){ S.profile=p; return api('me'); }).then(function(d){
-    if(d.me){ S.me=d.me; return loadData(); }
-    bindView(d.choices,'');
-  });
+  var cached=loadLocal(), shown=false;
+  if(cached&&cached.me){ useData(cached,false); route(); shown=true; }
+  return api('boot').then(function(d){
+    if(!d.me){ bindView(d.choices,''); return; }
+    saveLocal(d.data); useData(d.data,true);
+    if(!shown || S.view!=='form') route();        // 正在填表就不打斷
+  }).catch(function(e){ if(shown){ toast('沒有更新到最新資料：'+e.message,true); $('sub').textContent=$('sub').textContent.replace('　更新中…',''); } else fail(e.message); });
 }).catch(function(e){ fail('打不開：'+(e.message||e)+'\n請從 LINE 聊天室的選單打開'); });
 
 function loadData(){
   loading();
-  return api('data').then(function(d){
-    S.data=d; S.me=d.me;
-    $('sub').textContent=S.me.co+' '+S.me.rep+'｜'+d.period.name;
-    S.sup.co=S.sup.co||S.me.co;
-    route();
-  }).catch(function(e){ fail(e.message); });
+  return api('boot').then(function(d){ if(d.me){ saveLocal(d.data); useData(d.data,true); route(); } }).catch(function(e){ fail(e.message); });
 }
 function route(){
+  S.view='list';
   $('title').textContent=S.page==='all'?'全員進度':S.page==='mine'?'我的進度':'巡訪回報';
   if(S.page==='all') supView(); else { S.tab=S.page==='mine'?'all':'todo'; listView(); }
 }
@@ -142,12 +148,15 @@ function bindView(choices,co){
   [].forEach.call(document.querySelectorAll('.reps button'),function(b){b.onclick=function(){
     if(!confirm('確定你是「'+co+' '+b.dataset.n+'」嗎？')) return;
     loading('設定中…');
-    api('bind',{co:co,rep:b.dataset.n,displayName:S.profile&&S.profile.displayName}).then(function(){ toast('設定完成'); loadData(); }).catch(function(e){ fail(e.message) });
+    liff.getProfile().catch(function(){ return {}; }).then(function(p){
+      return api('bind',{co:co,rep:b.dataset.n,displayName:p&&p.displayName});
+    }).then(function(d){ toast('設定完成'); saveLocal(d.data); useData(d.data,true); route(); }).catch(function(e){ fail(e.message) });
   }});
 }
 
 /* ---------- 我的店家 ---------- */
 function listView(){
+  S.view='list';
   var list=myStores(), d=list.filter(isDone).length, t=list.length, p=t?Math.round(d/t*100):0, area=null;
   var shown=list.filter(function(s){return S.tab==='all'||(S.tab==='todo'?!isDone(s):isDone(s))});
   var h='<div class="box prog">本期完成 <b>'+d+' / '+t+' 家（'+p+'%）</b><div class="bar"><i style="width:'+p+'%"></i></div>'+
@@ -163,6 +172,7 @@ function listView(){
 }
 
 function formView(id){
+  S.view='form';
   var s=findStore(id), types={}; S.data.items.forEach(function(it){types[it.name]=it.type});
   S.sel={}; if(s.v&&s.v.results) Object.keys(s.v.results).forEach(function(k){S.sel[k]=!!s.v.results[k]});
   var shelf=s.checks.filter(function(n){return types[n]==='陳列架'}), shown=s.checks.filter(function(n){return types[n]!=='陳列架'});
@@ -192,7 +202,7 @@ function submit(s){
   var btn=$('fGo'); btn.disabled=true; btn.textContent='送出中…';
   var res={}; s.checks.forEach(function(n){res[n]=!!S.sel[n]});
   api('submit',{id:s.id,date:date,note:$('fNote').value,results:res}).then(function(r){
-    s.v={date:date.replace(/-/g,'/'),results:res,note:$('fNote').value};
+    s.v={date:date.replace(/-/g,'/'),results:res,note:$('fNote').value}; saveLocal(S.data);
     var msg='✅ 已回報 '+s.name+' '+s.id;
     var go=function(){ try{ liff.closeWindow(); }catch(e){} doneView(s,r.photos); };
     if(liff.isInClient()){
